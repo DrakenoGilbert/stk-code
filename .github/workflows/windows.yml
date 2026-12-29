@@ -26,7 +26,7 @@ jobs:
         if: ${{ matrix.os == 'windows-2022' }}
         run: |
           echo "wget=C:\msys64\usr\bin\wget.exe" >> $GITHUB_ENV
-          echo "unzip=unzip" >> $GITHUB_ENV
+          echo "unzip=tar -xf" >> $GITHUB_ENV
           if [ ${{ matrix.arch }} = "i686" ]; then
             echo "cmake_arch=Win32" >> $GITHUB_ENV
           elif [ ${{ matrix.arch }} = "x86_64" ]; then
@@ -38,7 +38,7 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
           echo "wget=wget" >> $GITHUB_ENV
-          echo "unzip=unzip" >> $GITHUB_ENV
+          echo "unzip=tar -xf" >> $GITHUB_ENV
       - name: Restore timestamps
         run: |
           ${{ env.wget }} https://github.com/MestreLion/git-tools/archive/refs/heads/main.zip
@@ -186,7 +186,7 @@ jobs:
         if: ${{ env.release_tag != '' }}
         run: |
           C:\msys64\usr\bin\wget.exe https://github.com/rainers/cv2pdb/releases/download/v0.50/cv2pdb-0.50.zip
-          unzip cv2pdb-0.50.zip
+          tar -xf cv2pdb-0.50.zip
           cd i686
           ..\cv2pdb.exe supertuxkart.exe
           cd ..
@@ -198,7 +198,7 @@ jobs:
           C:\msys64\usr\bin\wget.exe https://github.com/supertuxkart/stk-assets-mobile/releases/download/git/stk-assets-full.zip
           mkdir stk-assets
           cd stk-assets
-          unzip ..\stk-assets-full.zip
+          tar -xf ..\stk-assets-full.zip
       - name: Move folders
         shell : bash
         if: ${{ env.release_tag != '' }}
@@ -247,7 +247,7 @@ jobs:
         run: |
           cd SuperTuxKart-${{ env.release_tag }}-win\stk-code\tools\windows_installer
           C:\msys64\usr\bin\wget.exe https://nsis.sourceforge.io/mediawiki/images/6/6c/Shelllink.zip
-          unzip Shelllink.zip
+          tar -xf Shelllink.zip
           Move-Item Unicode\Plugins\ShellLink.dll .
           & "C:\Program Files (x86)\NSIS\makensis.exe" i686.nsi
           & "C:\Program Files (x86)\NSIS\makensis.exe" x86_64.nsi
