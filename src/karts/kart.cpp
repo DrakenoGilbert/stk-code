@@ -1830,6 +1830,16 @@ void Kart::update(int ticks)
             ProjectileManager::get()->addHitEffect(effect);
         }
     }
+    dt = stk_config->ticks2Time(ticks);
+    float speed_ms = getSpeed();
+    float speed_kmh = speed_ms * 3.6f;
+
+    m_distance_meters += speed_ms * dt;
+    if (speed_kmh > m_top_speed_kmh)
+        m_top_speed_kmh = speed_kmh;
+    m_speed_sum += speed_kmh;
+    m_speed_samples++;
+
 
 }   // update
 
@@ -2347,6 +2357,16 @@ void Kart::setSlipstreamEffect(float f)
  */
 void Kart::crashed(AbstractKart *k, bool update_attachments)
 {
+    if (k != nullptr)
+    {
+        std::string other_name = StringUtils::wideToUtf8(k->getController()->getName());
+        m_kart_collisions[other_name]++;
+    }
+    else
+    {
+        m_wall_crashes++;
+    }
+
     if(update_attachments)
     {
         assert(k);

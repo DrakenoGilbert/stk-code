@@ -32,8 +32,10 @@
 #include "items/item_manager.hpp"
 #include "items/projectile_manager.hpp"
 #include "items/swatter.hpp"
+#include "items/item.hpp"
 #include "karts/abstract_kart.hpp"
 #include "karts/controller/controller.hpp"
+#include "karts/kart.hpp"
 #include "karts/explosion_animation.hpp"
 #include "karts/kart_properties.hpp"
 #include "modes/world.hpp"
@@ -42,6 +44,7 @@
 #include "physics/triangle_mesh.hpp"
 #include "tracks/track.hpp"
 #include "utils/constants.hpp"
+#include "utils/string_utils.hpp"
 
 #include "irrMath.h"
 #include <IAnimatedMeshSceneNode.h>
@@ -269,12 +272,34 @@ void Attachment::rewindTo(BareNetworkString *buffer)
  */
 void Attachment::hitBanana(ItemState *item_state)
 {
+    Kart* victim = dynamic_cast<Kart*>(m_kart);
+    if (victim && item_state)
+    {
+        if (item_state->getType() == Item::ITEM_BANANA)
+            victim->m_item_hits["banana"]++;
+        else if (item_state->getType() == Item::ITEM_BUBBLEGUM)
+            victim->m_item_hits["bubblegum"]++;
+
+        const AbstractKart* prev_owner = item_state->getPreviousOwner();
+        if (prev_owner)
+        {
+            std::string attacker_name = StringUtils::wideToUtf8(prev_owner->getController()->getName());
+            std::string victim_name = StringUtils::wideToUtf8(victim->getController()->getName());
+            victim->m_weapon_hits_taken[attacker_name]++;
+
+            Kart* attacker = const_cast<Kart*>(dynamic_cast<const Kart*>(prev_owner));
+            if (attacker)
+                attacker->m_weapon_hits_dealt[victim_name]++;
+        }
+    }
+
     if (m_kart->getController()->canGetAchievements())
     {
         PlayerManager::increaseAchievement(AchievementsStatus::BANANA, 1);
         if (RaceManager::get()->isLinearRaceMode())
             PlayerManager::increaseAchievement(AchievementsStatus::BANANA_1RACE, 1);
     }
+
     //Bubble gum shield effect:
     if(m_type == ATTACH_BUBBLEGUM_SHIELD ||
        m_type == ATTACH_NOLOK_BUBBLEGUM_SHIELD)

@@ -18,7 +18,8 @@
 #define DEBUG_MENU_ITEM 0
 
 #include "states_screens/main_menu_screen.hpp"
-
+#include "network/network_config.hpp"
+#include "states_screens/online/server_selection.hpp"
 #include "addons/news_manager.hpp"
 #include "challenges/story_mode_timer.hpp"
 #include "challenges/unlock_manager.hpp"
@@ -67,6 +68,8 @@
 #include "utils/string_utils.hpp"
 #include "utils/translation.hpp"
 #include "main_loop.hpp"
+#include "states_screens/options/user_screen.hpp"
+
 
 #include <string>
 
@@ -166,73 +169,21 @@ void MainMenuScreen::init()
 #ifndef SERVER_ONLY
     if (addons_manager && addons_manager->isLoading())
     {
-        IconButtonWidget* w = getWidget<IconButtonWidget>("addons");
-        w->setActive(false);
-        w->resetAllBadges();
-        w->setBadge(LOADING_BADGE);
+        
     }
 
     // Initialize news iteration, show dialog when there's important news
-    NewsManager::get()->resetNewsPtr(NewsManager::NTYPE_MAINMENU);
-
-    core::stringw important_message = L"";
-    int news_len = NewsManager::get()->getNewsCount(NewsManager::NTYPE_MAINMENU);
-    int chosen_id = -1;
 
     // Iterate through every news
     // Find the unread important message with smallest id
-    while (news_len--)
-    {
-        int id = NewsManager::get()->getNextNewsID(NewsManager::NTYPE_MAINMENU);
-
-        if (NewsManager::get()->isCurrentNewsImportant(NewsManager::NTYPE_MAINMENU)
-            && (id < chosen_id || chosen_id == -1)
-            && id > UserConfigParams::m_last_important_message_id)
-        {
-            chosen_id = id;
-            important_message =
-                NewsManager::get()->getCurrentNewsMessage(NewsManager::NTYPE_MAINMENU);
-        }
-    }
-    if (chosen_id != -1)
-    {
-        UserConfigParams::m_last_important_message_id = chosen_id;
-        new MessageDialog(important_message,
-                        MessageDialog::MESSAGE_DIALOG_OK,
-                        NULL, true);
-    }   // if important_message
+      // if important_message
 
     // Back to the first news
-    NewsManager::get()->getNextNewsID(NewsManager::NTYPE_MAINMENU);
+    
 
     // Check if there's new news
 
-    IconButtonWidget* online_icon = getWidget<IconButtonWidget>("online");
-    if (online_icon != NULL)
-    {
-        NewsManager::get()->resetNewsPtr(NewsManager::NTYPE_LIST);
-        online_icon->resetAllBadges();
 
-        int news_list_len = NewsManager::get()->getNewsCount(NewsManager::NTYPE_LIST);
-
-        while (news_list_len--)
-        {
-            int id = NewsManager::get()->getNextNewsID(NewsManager::NTYPE_LIST);
-
-            if (UserConfigParams::m_news_list_shown_id < id)
-            {
-                online_icon->setBadge(REDDOT_BADGE);
-            }
-        }
-        
-        // Back to the first news
-        NewsManager::get()->getNextNewsID(NewsManager::NTYPE_LIST);
-    }
-
-    m_news_text = L"";
-    LabelWidget* w = getWidget<LabelWidget>("info_addons");
-    w->setText(m_news_text, true);
-    w->update(0.01f);
 #endif
 
     RibbonWidget* r = getWidget<RibbonWidget>("menu_bottomrow");
@@ -535,22 +486,7 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     }
     else
 #endif
-    if (selection == "new")
-    {
-        NetworkConfig::get()->unsetNetworking();
-        KartSelectionScreen* s = OfflineKartSelectionScreen::getInstance();
-        s->setMultiplayer(false);
-        s->setFromOverworld(false);
-        s->push();
-    }
-    else if (selection == "multiplayer")
-    {
-        KartSelectionScreen* s = OfflineKartSelectionScreen::getInstance();
-        NetworkConfig::get()->unsetNetworking();
-        s->setMultiplayer(true);
-        s->setFromOverworld(false);
-        s->push();
-    }
+
     else if (selection == "options")
     {
         OptionsScreenGeneral::getInstance()->push();
@@ -560,109 +496,21 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
         StateManager::get()->popMenu();
         return;
     }
-    else if (selection == "about")
-    {
-        CreditsScreen::getInstance()->push();
-    }
-    else if (selection == "help")
-    {
-        HelpScreen1::getInstance()->push();
-    }
-    else if (selection == "startTutorial")
-    {
-        TutorialUtils::startTutorial();
-    }
-    else if (selection == "story")
-    {
-        NetworkConfig::get()->unsetNetworking();
-        PlayerProfile *player = PlayerManager::getCurrentPlayer();
 
-        // Start the story mode (and speedrun) timer
-        story_mode_timer->startTimer();
-
-        if (player->isFirstTime())
-        {
-            CutsceneWorld::setUseDuration(true);
-            StateManager::get()->enterGameState();
-            RaceManager::get()->setMinorMode(RaceManager::MINOR_MODE_CUTSCENE);
-            RaceManager::get()->setNumKarts( 0 );
-            RaceManager::get()->setNumPlayers(0);
-            RaceManager::get()->startSingleRace("introcutscene", 999, false);
-
-            std::vector<std::string> parts;
-            parts.push_back("introcutscene");
-            parts.push_back("introcutscene2");
-            ((CutsceneWorld*)World::getWorld())->setParts(parts);
-            //RaceManager::get()->startSingleRace("introcutscene2", 999, false);
-            
-            CutSceneGeneral* scene = CutSceneGeneral::getInstance();
-            scene->push();
-            return;
-        }
-        else
-        {
-            // Unpause the story mode timer when entering back the story mode
-            story_mode_timer->unpauseTimer(/* exit loading pause */ false);
-
-            const std::string default_kart = UserConfigParams::m_default_kart;
-            if (player->isLocked(default_kart))
-            {
-                KartSelectionScreen *next = OfflineKartSelectionScreen::getInstance();
-                next->setGoToOverworldNext();
-                next->setMultiplayer(false);
-                next->push();
-                return;
-            }
-            OverWorld::enterOverWorld();
-        }
-    }
     else if (selection == "online")
     {
-        if(UserConfigParams::m_internet_status!=RequestManager::IPERM_ALLOWED)
-        {
-            new MessageDialog(_("You can not play online without internet access. "
-                                "If you want to play online, go in the options menu, "
-                                "and check \"Connect to the Internet\"."));
-            return;
-        }
-        OnlineScreen::getInstance()->push();
+      NetworkConfig::get()->setIsLAN();
+      NetworkConfig::get()->setIsServer(false);
+      ServerSelection::getInstance()->push();
     }
-    else if (selection == "addons")
+    else if (selection == "players")
     {
-        // Don't go to addons if there is no internet, unless some addons are
-        // already installed (so that you can delete addons without being online).
-        if(UserConfigParams::m_internet_status!=RequestManager::IPERM_ALLOWED)
-        {
-            if (!addons_manager->anyAddonsInstalled())
-            {
-                new MessageDialog(_("You can not download addons without internet access. "
-                                    "If you want to download addons, go in the options menu, "
-                                    "and check \"Connect to the Internet\"."));
-                return;
-            }
-            else
-            {
-                AddonsScreen::getInstance()->push();
-                new MessageDialog(_("You can not download addons without internet access. "
-                                    "If you want to download addons, go in the options menu, "
-                                    "and check \"Connect to the Internet\".\n\n"
-                                    "You can however delete already downloaded addons."));
-                return;
-            }
-        }
-        AddonsScreen::getInstance()->push();
+        UserScreen::getInstance()->push();
     }
+    
     else if (selection == "gpEditor")
     {
         GrandPrixEditorScreen::getInstance()->push();
-    }
-    else if (selection == "achievements")
-    {
-        OnlineProfileAchievements::getInstance()->push();
-    }
-    else if (selection == "highscores")
-    {
-        HighScoreSelection::getInstance()->push();
     }
 #endif
 }   // eventCallback

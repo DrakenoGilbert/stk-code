@@ -32,6 +32,8 @@
 #include "karts/abstract_kart.hpp"
 #include "utils/cpp2011.hpp"
 #include "utils/no_copy.hpp"
+#include <map>
+#include <string>
 
 #include <SColor.h>
 
@@ -608,6 +610,29 @@ public:
     virtual Stars* getStarsEffect() const OVERRIDE
                                                { return m_stars_effect.get(); }
     // ----------------------------------------------------------------------------------------
+    // Telemetri för serverloggning
+    double m_distance_meters = 0.0;
+    float m_top_speed_kmh = 0.0f;
+    double m_speed_sum = 0.0;
+    int m_speed_samples = 0;
+    int m_wall_crashes = 0;
+    float m_last_lap_timestamp = 0.0f;
+    std::vector<float> m_lap_times;
+
+    std::map<std::string, int> m_kart_collisions;
+    std::map<std::string, int> m_weapon_hits_dealt;
+    std::map<std::string, int> m_weapon_hits_taken;
+    std::map<std::string, int> m_item_hits;
+
+    void recordLapTime(float current_world_time)
+    {
+        float lap_duration = current_world_time - m_last_lap_timestamp;
+        if (lap_duration > 0.1f)
+            m_lap_times.push_back(lap_duration);
+        m_last_lap_timestamp = current_world_time;
+    }
+
+    
 #ifndef SERVER_ONLY
     SpeedStreaks* getSpeedStreaks() const { return m_speedstreaks.get(); }
 #endif

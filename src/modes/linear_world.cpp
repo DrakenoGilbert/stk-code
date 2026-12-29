@@ -53,7 +53,8 @@
 
 #include <climits>
 #include <iostream>
-
+#include <fstream>
+#include <chrono>
 //-----------------------------------------------------------------------------
 /** Constructs the linear world. Note that here no functions can be called
  *  that use World::getWorld(), since it is not yet defined.
@@ -570,6 +571,13 @@ void LinearWorld::newLap(unsigned int kart_index)
 
     kart_info.m_lap_start_ticks = getTimeTicks();
     kart->getController()->newLap(kart_info.m_finished_laps);
+    
+    Kart* real_kart = dynamic_cast<Kart*>(getKart(kart_index));
+    if (real_kart && getLapForKart(kart_index) > 0)
+    {
+        real_kart->recordLapTime(getTime());
+    }
+
 }   // newLap
 
 //-----------------------------------------------------------------------------

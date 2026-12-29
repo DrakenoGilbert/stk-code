@@ -86,6 +86,9 @@
 
 #include <IrrlichtDevice.h>
 #include <ISceneManager.h>
+#include <chrono>
+#include <fstream>
+#include "karts/controller/controller.hpp"
 
 World* World::m_world[PT_COUNT];
 
@@ -738,6 +741,77 @@ void World::onGo()
  */
 void World::terminateRace()
 {
+
+    if (NetworkConfig::get()->isServer())
+    {
+        auto escapeJson = [](const std::string& s) {
+            std::string res;
+            for (char c : s) {
+                if (c == '"') res += "\\\"";
+                else if (c == '\\') res += "\\\\";
+                else res += c;
+            }
+            return res;
+        };
+
+        auto writeMap = [&](std::ofstream& out, const std::map<std::string, int>& m) {
+            out << "{";
+            size_t idx = 0;
+            for (const auto& kv : m) {
+                out << "\"" << escapeJson(kv.first) << "\": " << kv.second;
+                if (++idx < m.size()) out << ", ";
+            }
+            out << "}";
+        };
+
+        auto now = std::chrono::system_clock::now().time_since_epoch();
+        long long ts = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+        std::ofstream out("race_result_" + std::to_string(ts) + ".json");
+
+        if (out.is_open())
+        {
+            out << "{\n";
+            out << "  \"track\": \"" << escapeJson(RaceManager::get()->getTrackName()) << "\",\n";
+            out << "  \"timestamp\": " << ts << ",\n";
+            out << "  \"players\": [\n";
+
+            unsigned int num_karts = getNumKarts();
+            for (unsigned int i = 0; i < num_karts; i++)
+            {
+                Kart* k = dynamic_cast<Kart*>(getKart(i));
+                if (!k) continue;
+
+                std::string name = escapeJson(StringUtils::wideToUtf8(k->getController()->getName()));
+                float avg_speed = (k->m_speed_samples > 0)
+                                  ? static_cast<float>(k->m_speed_sum / k->m_speed_samples)
+                                  : 0.0f;
+
+                out << "    {\n";
+                out << "      \"name\": \"" << name << "\",\n";
+                out << "      \"position\": " << k->getPosition() << ",\n";
+                out << "      \"total_time\": " << k->getFinishTime() << ",\n";
+                out << "      \"gp_points\": " << RaceManager::get()->getKartScore(i) << ",\n";
+                out << "      \"distance_meters\": " << k->m_distance_meters << ",\n";
+                out << "      \"avg_speed_kmh\": " << avg_speed << ",\n";
+                out << "      \"max_speed_kmh\": " << k->m_top_speed_kmh << ",\n";
+                out << "      \"wall_crashes\": " << k->m_wall_crashes << ",\n";
+                out << "      \"kart_collisions\": "; writeMap(out, k->m_kart_collisions); out << ",\n";
+                out << "      \"weapon_hits_dealt\": "; writeMap(out, k->m_weapon_hits_dealt); out << ",\n";
+                out << "      \"weapon_hits_taken\": "; writeMap(out, k->m_weapon_hits_taken); out << ",\n";
+                out << "      \"item_hits\": "; writeMap(out, k->m_item_hits); out << ",\n";
+                out << "      \"lap_times\": [";
+                for (size_t l = 0; l < k->m_lap_times.size(); l++)
+                    out << k->m_lap_times[l] << (l + 1 < k->m_lap_times.size() ? ", " : "");
+                out << "]\n";
+                out << "    }" << (i + 1 < num_karts ? "," : "") << "\n";
+            }
+            out << "  ]\n}\n";
+            out.close();
+        }
+    }
+    // Här fortsätter den befintliga koden i World::terminateRace()...
+
+
     // In case the user opened paused dialog in network
     if (!GUIEngine::isNoGraphics())
     {

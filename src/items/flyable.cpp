@@ -36,6 +36,8 @@
 #include "guiengine/engine.hpp"
 #include "io/xml_node.hpp"
 #include "items/projectile_manager.hpp"
+#include "items/powerup_manager.hpp"
+#include "karts/kart.hpp"
 #include "karts/abstract_kart.hpp"
 #include "karts/cannon_animation.hpp"
 #include "karts/controller/controller.hpp"
@@ -556,9 +558,40 @@ bool Flyable::hit(AbstractKart *kart_hit, PhysicalObject* object)
     if(isOwnerImmunity(kart_hit)) return false;
     m_has_hit_something=true;
 
+    if (kart_hit != nullptr)
+    {
+        Kart* victim = dynamic_cast<Kart*>(kart_hit);
+        if (victim)
+        {
+            std::string item_name = "other_projectile";
+            switch (getType())
+            {
+                case PowerupManager::POWERUP_BOWLING:    item_name = "bowling"; break;
+                case PowerupManager::POWERUP_CAKE:       item_name = "cake"; break;
+                case PowerupManager::POWERUP_PLUNGER:    item_name = "plunger"; break;
+                case PowerupManager::POWERUP_RUBBERBALL: item_name = "rubberball"; break;
+                case PowerupManager::POWERUP_SWATTER:    item_name = "swatter"; break;
+                default: break;
+            }
+            victim->m_item_hits[item_name]++;
+
+            if (m_owner)
+            {
+                std::string attacker_name = StringUtils::wideToUtf8(m_owner->getController()->getName());
+                std::string victim_name = StringUtils::wideToUtf8(victim->getController()->getName());
+                victim->m_weapon_hits_taken[attacker_name]++;
+
+                Kart* attacker = dynamic_cast<Kart*>(m_owner);
+                if (attacker)
+                    attacker->m_weapon_hits_dealt[victim_name]++;
+            }
+        }
+    }
+
     return true;
 
 }   // hit
+
 
 // ----------------------------------------------------------------------------
 /** Creates the explosion physical effect, i.e. pushes the karts and ph
