@@ -108,6 +108,12 @@ jobs:
         working-directory: build
         run: |
           cmake --build . --config Debug
+      - name: Upload Windows EXE
+        if: runner.os == 'Windows' && matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: supertuxkart-win64
+          path: build/bin/
       - name: Build for MinGW
         if: ${{ matrix.os == 'ubuntu-latest' }}
         working-directory: build
