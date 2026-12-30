@@ -11,7 +11,6 @@ on:
 jobs:
   build:
     strategy:
-      fail-fast: false
       fail-fast: true
       matrix:
         arch: [i686, x86_64, aarch64]
