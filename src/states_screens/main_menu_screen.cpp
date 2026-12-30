@@ -487,7 +487,7 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     else
 #endif
 
-    else if (selection == "options")
+    if (selection == "options")
     {
         OptionsScreenGeneral::getInstance()->push();
     }
